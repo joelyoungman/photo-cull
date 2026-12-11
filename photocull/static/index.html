@@ -135,6 +135,79 @@ header .spacer { flex: 1; }
 .shot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; flex: none; }
 .shot .iso { font: 700 7px/1 system-ui, -apple-system, "Segoe UI", sans-serif; font-style: normal; letter-spacing: .3px; border: 1.2px solid currentColor; border-radius: 2px; padding: 1.5px 2px; opacity: .75; }
 .shot .cam { font-size: 11px; color: rgba(255,255,255,.68); }
+
+/* ---------- polish: calmer surfaces, clear focus, hover feedback (dark native controls and scrollbars too) ---------- */
+:root { color-scheme: dark; --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+button { transition: background-color .12s, border-color .12s, color .12s, box-shadow .12s; }
+header button, #rate button { white-space: nowrap; }
+button:hover:not(:disabled) { background: #2d3035; }
+button.primary:hover:not(:disabled) { background: #74acff; border-color: #74acff; }
+button.on:hover:not(:disabled) { background: #2a3d5c; }
+button.danger:hover:not(:disabled) { background: #3a1f1d; border-color: #8a3833; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: none; box-shadow: var(--ring); }
+select { cursor: pointer; }
+* { scrollbar-width: thin; scrollbar-color: #3a3d43 transparent; }
+
+header { gap: 12px; }
+header .title { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; letter-spacing: .01em; }
+header .title::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, var(--accent), var(--best)); }
+header .folder { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#counts { display: inline-flex; gap: 6px; align-items: center; }
+#counts .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); }
+#counts .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+#counts .pill.pick i { background: var(--pick); }
+#counts .pill.reject i { background: var(--reject); }
+#counts .pill.sel { color: var(--warn); border-color: #5a4313; }
+
+#start .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 34px 32px 26px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+#start .recent button { border-radius: 10px; }
+#start .recent button span { font-weight: 600; }
+
+/* the decision bar under the photo: the same marks as P, X, U and 1–5, as buttons that show the photo's state */
+#stage { grid-template-rows: 1fr auto auto auto; }
+#rate { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: wrap; }
+#rate .seg { display: inline-flex; }
+#rate .seg button { border-radius: 0; margin-left: -1px; display: inline-flex; align-items: center; gap: 6px; }
+#rate .seg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+#rate .seg button:last-child { border-radius: 0 7px 7px 0; }
+#rate .seg button.isPick { background: var(--pick); border-color: var(--pick); color: #fff; font-weight: 600; position: relative; }
+#rate .seg button.isReject { background: var(--reject); border-color: var(--reject); color: #fff; font-weight: 600; position: relative; }
+#rate kbd { font-size: 11px; padding: 0 4px; opacity: .8; }
+#rate .seg button.isPick kbd, #rate .seg button.isReject kbd { background: rgba(0,0,0,.2); border-color: rgba(0,0,0,.25); color: #fff; }
+#rate .starsbar { display: inline-flex; align-items: center; gap: 1px; margin-left: 6px; }
+#rate .starsbar button { background: none; border: none; padding: 2px 3px; font-size: 20px; line-height: 1; color: #4a4d54; }
+#rate .starsbar button.lit { color: var(--star); }
+#rate .starsbar:hover button { color: var(--star); }
+#rate .starsbar button:hover ~ button { color: #4a4d54; }
+#rate .hint { color: var(--muted); font-size: 12px; margin-left: 4px; }
+#rate .spacer { flex: 1; }
+#rate .pos { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#rate .nav { padding: 4px 10px; }
+
+.thumb { transition: border-color .12s, transform .12s; }
+.thumb:hover { border-color: #5a5e66; }
+.thumb.cur, .thumb.cur:hover { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(91,157,255,.25); }
+
+#side { grid-template-columns: minmax(0, 1fr); }
+#side .controls { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+#side .bottom { grid-template-columns: minmax(0, 1fr); }
+#side select { width: 100%; min-width: 0; }
+#side .row > * { min-width: 0; }
+#side .sec { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 2px 0 -4px; }
+#side .controls .row.seg { gap: 0; }
+#side .controls .row.seg button { border-radius: 0; }
+#side .controls .row.seg button:first-child { border-radius: 7px 0 0 7px; }
+#side .controls .row.seg button:last-child { border-radius: 0 7px 7px 0; margin-left: -1px; }
+#side .bottom .sec { margin: 0 0 -2px; }
+#list .group { border: 1px solid transparent; }
+#list .group.multi { border-color: #2a3550; }
+
+.modal { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.modal .card { box-shadow: 0 24px 70px rgba(0,0,0,.5); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -173,12 +246,25 @@ header .spacer { flex: 1; }
       <div id="compare" class="hidden"></div>
       <div id="grid" class="hidden"></div>
     </div>
+    <div id="rate">
+      <span class="seg">
+        <button id="pickBtn" title="Pick this photo (P). Click again to undo (U)">✓ Pick <kbd>P</kbd></button>
+        <button id="rejectBtn" title="Reject this photo (X). Click again to undo (U)">✕ Reject <kbd>X</kbd></button>
+      </span>
+      <span class="starsbar" id="starsBar" title="Star rating (1–5). Click the same star again to clear it (0)"></span>
+      <span class="hint" id="rateHint"></span>
+      <span class="spacer"></span>
+      <button class="nav" id="prevBtn" title="Previous photo (←)">←</button>
+      <span class="pos" id="pos"></span>
+      <button class="nav" id="nextBtn" title="Next photo (→)">→</button>
+    </div>
     <div id="info"></div>
     <div id="strip"></div>
   </div>
   <aside id="side">
     <div class="controls">
-      <div class="row">
+      <div class="sec">Show</div>
+      <div class="row seg">
         <button id="modeAll" class="on" title="Every photo">All photos</button>
         <button id="modeBest" title="Only the suggested best of each group, plus photos on their own">Best of each</button>
       </div>
@@ -196,6 +282,7 @@ header .spacer { flex: 1; }
         <option value="eyes">Eyes closed</option>
         <option value="blurry">Blurry / out of focus</option>
       </select>
+      <div class="sec">Look closer</div>
       <div class="row">
         <button id="compareBtn" title="Compare the group side by side (C)">Compare <kbd>C</kbd></button>
         <button id="gridBtn" title="Grid of all photos (G)">Grid <kbd>G</kbd></button>
@@ -210,6 +297,7 @@ header .spacer { flex: 1; }
     </div>
     <div id="list"></div>
     <div class="bottom">
+      <div class="sec">Finish</div>
       <label style="color:var(--muted);font-size:13px"><input type="checkbox" id="advance" checked> Move to next photo after P / X</label>
       <button class="primary" id="selectsBtn">Copy picks to Selects…</button>
       <div class="row" style="display:flex;gap:6px">
@@ -301,7 +389,8 @@ async function load(first) {
   const otherShoot = data.path && d.job !== data.job;  // a shoot was opened in another tab
   data = d;
   if (otherShoot) { cur = 0; sel = new Set(); anchorKey = null; first = true; }
-  $("folderName").textContent = d.path;
+  { const f = $("folderName"), parts = String(d.path || "").split(/[\\/]/).filter(Boolean);
+    f.replaceChildren(el("b", "", parts.pop() || d.path || "")); f.title = d.path || ""; }
   $("putBackBtn").textContent = "Put back from Deletes (" + d.in_deletes + ")";
   $("peopleBtn").textContent = "Excluded (" + (d.excluded_people || 0) + ")";
   $("peopleBtn").classList.toggle("hidden", !d.excluded_people);
@@ -352,9 +441,9 @@ function renderCounts() {
   const rejects = data.shots.filter(s => s.flag === "reject").length;
   const groups = new Set(data.shots.filter(s => s.group_size > 1).map(s => s.group)).size;
   const c = $("counts"); c.replaceChildren();
-  const b = t => el("b", "", String(t));
-  c.append(b(data.shots.length), " photos · ", b(groups), " groups · ", b(picks), " picks · ", b(rejects), " rejects");
-  if (sel.size > 1) c.append(" · ", el("span", "selcount", sel.size + " selected"));
+  const pill = (cls, n, word) => { const p = el("span", "pill " + cls); p.append(el("i"), el("b", "", String(n)), " " + word); return p; };
+  c.append(pill("", data.shots.length, "photos"), pill("", groups, "groups"), pill("pick", picks, "picks"), pill("reject", rejects, "rejects"));
+  if (sel.size > 1) c.append(el("span", "pill sel selcount", sel.size + " selected"));
 }
 
 // ---------- rendering ----------
@@ -411,7 +500,7 @@ function badgesFor(s) {
 function render() {
   const s = view[cur];
   const m = $("mainImg");
-  if (!s) { m.removeAttribute("src"); $("info").replaceChildren(); $("strip").replaceChildren(); $("badges").replaceChildren(); $("boxes").replaceChildren(); return; }
+  if (!s) { renderRate(); m.removeAttribute("src"); $("info").replaceChildren(); $("strip").replaceChildren(); $("badges").replaceChildren(); $("boxes").replaceChildren(); return; }
   if (s.error) m.removeAttribute("src");
   else {  // the small copy shows at once; the big one replaces it when it has loaded
     m.src = img(s.key, "s");
@@ -421,7 +510,7 @@ function render() {
   }
   m.alt = s.name;
   setZoom(false);
-  renderBadges(); renderInfo(); renderStrip(); renderBoxes(); setFocusOverlay(showFocus); fillShot($("shot"), s.error ? null : s);
+  renderBadges(); renderInfo(); renderRate(); renderStrip(); renderBoxes(); setFocusOverlay(showFocus); fillShot($("shot"), s.error ? null : s);
   renderList();
   if (overlay === "compare") renderCompare();
   // warm the next photo
@@ -438,7 +527,22 @@ function renderInfo() {
   if (s.sharp_score != null) add("Sharpness:", s.sharp_score + "/100" + (s.main_faces ? " (faces)" : ""));
   if (s.main_faces) add("Faces:", s.main_faces + " · eyes open " + s.eyes_open + " · smiling " + s.smiling);
   if (s.group_size > 1) add("Group:", (groupOf(s).indexOf(s) + 1) + " of " + s.group_size);
-  add("", (cur + 1) + " / " + view.length);
+}
+// the decision bar: Pick / Reject / stars show the current photo's marks and set them for every selected photo
+function renderRate() {
+  const s = view[cur], n = sel.size > 1 ? sel.size : 1;
+  $("pickBtn").classList.toggle("isPick", !!s && s.flag === "pick");
+  $("rejectBtn").classList.toggle("isReject", !!s && s.flag === "reject");
+  const bar = $("starsBar"); bar.replaceChildren();
+  for (let i = 1; i <= 5; i++) {
+    const b = el("button", s && s.rating >= i ? "lit" : "", "★"); b.title = i + (i === 1 ? " star" : " stars") + " (" + i + ")";
+    b.onmousedown = e => e.preventDefault();  // keep the keyboard on the page, not the button
+    b.onclick = () => mark({rating: s && s.rating === i ? 0 : i});
+    bar.append(b);
+  }
+  $("rateHint").textContent = n > 1 ? "applies to " + n + " selected" : "";
+  $("pos").textContent = view.length ? (cur + 1) + " / " + view.length : "";
+  $("prevBtn").disabled = cur <= 0; $("nextBtn").disabled = cur >= view.length - 1;
 }
 function renderStrip() {
   const s = view[cur]; const strip = $("strip"); strip.replaceChildren();
@@ -897,6 +1001,11 @@ checkUpdate();
 
 $("chooseBtn").onclick = choose; $("chooseBig").onclick = choose;
 $("typedGo").onclick = () => { const p = $("typedPath").value.trim(); if (p) openPath(p); };
+for (const id of ["pickBtn", "rejectBtn", "prevBtn", "nextBtn"]) $(id).addEventListener("mousedown", e => e.preventDefault());
+$("pickBtn").onclick = () => { const s = view[cur]; mark({flag: s && s.flag === "pick" ? "" : "pick"}); };
+$("rejectBtn").onclick = () => { const s = view[cur]; mark({flag: s && s.flag === "reject" ? "" : "reject"}); };
+$("prevBtn").onclick = () => go(cur - 1);
+$("nextBtn").onclick = () => go(cur + 1);
 $("typedPath").addEventListener("keydown", e => { if (e.key === "Enter") $("typedGo").click(); });
 $("modeAll").onclick = () => setMode("all"); $("modeBest").onclick = () => setMode("best");
 $("filter").onchange = () => { rebuild(view[cur] && view[cur].key); render(); };

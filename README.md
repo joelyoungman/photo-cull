@@ -44,7 +44,8 @@ To remove Photo Cull, delete it from Applications and delete the folder
 
 1. Click **Choose shoot folder…** and pick the job's folder. Sub-folders (one per memory card, say) are included.
    Photos appear as they're analysed: roughly a few minutes for a few hundred photos.
-2. Go through the photos with the keyboard:
+2. Go through the photos with the keyboard, or click **✓ Pick**, **✕ Reject** and the stars under the photo (they
+   light up to show the photo's marks; click again to undo):
 
 | Key | Does |
 |---|---|
