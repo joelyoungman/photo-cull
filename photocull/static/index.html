@@ -107,8 +107,18 @@ header .spacer { flex: 1; }
 #side .bottom { padding: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 
 #compare { position: absolute; inset: 0; background: #0a0a0b; display: grid; gap: 6px; padding: 6px; z-index: 3; }
-#compare .cell { position: relative; overflow: hidden; border: 3px solid transparent; border-radius: 6px; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; min-height: 0; }
-#compare .cell img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#compare .cell { position: relative; overflow: hidden; border: 3px solid transparent; border-radius: 6px; background: #000; cursor: pointer; min-height: 0; min-width: 0; }
+/* each photo sits in a frame the exact size it's drawn at, so the focus glow, faces and camera settings line up on it */
+#compare .frame { position: absolute; }
+#compare .frame > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#compare .frame > img.fx { pointer-events: none; display: none; }
+#compare.showfocus .frame > img.fx { display: block; }
+#compare .fb { position: absolute; inset: 0; pointer-events: none; }
+#compare .fb div { position: absolute; border: 2px solid rgba(47,179,111,.9); border-radius: 4px; pointer-events: auto; cursor: pointer; }
+#compare .fb div.shut { border-color: var(--reject); }
+#compare .fb div.bg { border-style: dashed; border-width: 1px; }
+#compare .fb div:hover { border-color: var(--warn); border-width: 3px; }
+#compare .frame .shot { right: 8px; bottom: 8px; }
 #compare .cell.cur { border-color: var(--accent); }
 #compare .cell .badges { top: 6px; left: 6px; }
 
@@ -801,10 +811,11 @@ function renderBoxes() {
   };
   if (m.complete) place(); else m.onload = place;
 }
-function toggleFaces() { showBoxes = !showBoxes; $("facesBtn").classList.toggle("on", showBoxes); renderBoxes(); }
+function toggleFaces() { showBoxes = !showBoxes; $("facesBtn").classList.toggle("on", showBoxes); renderBoxes(); if (overlay === "compare") renderCompare(); }
 function setFocusOverlay(on, temporary) {
   if (!temporary) { showFocus = on; $("focusBtn").classList.toggle("on", !!on); }
   const s = view[cur], v = $("viewer"), f = $("focus"), m = $("mainImg");
+  if (overlay === "compare") compareFocus(on);
   on = on && s && !s.error && !zoom;
   v.classList.toggle("showfocus", !!on);
   if (!on) return;
@@ -820,12 +831,46 @@ function renderCompare() {
   compareSel = Math.max(0, g.findIndex(x => x.key === s.key));
   g.forEach((m, i) => {
     const cell = el("div", "cell" + (i === compareSel ? " cur" : ""));
-    if (!m.error) { const im = el("img"); im.src = img(m.key, "l"); im.alt = m.name; cell.append(im); }
+    if (!m.error) {
+      const frame = el("div", "frame");
+      const im = el("img"); im.alt = m.name; im.onload = () => fitFrame(cell); im.src = img(m.key, "l");
+      const fx = el("img", "fx"); fx.alt = ""; fx.dataset.src = img(m.key, "focus");
+      frame.append(im, fx);
+      if (showBoxes && m.face_boxes) {
+        const fb = el("div", "fb");
+        for (const [x, y, w, h, shut, main, fi] of m.face_boxes) {
+          const d = el("div", (shut ? "shut" : "") + (main === 0 ? " bg" : ""));
+          Object.assign(d.style, {left: 100 * x + "%", top: 100 * y + "%", width: 100 * w + "%", height: 100 * h + "%"});
+          d.title = "Click to exclude this person from the shoot";
+          d.onclick = ev => { ev.stopPropagation(); excludeFlow(m.key, fi); };
+          fb.append(d);
+        }
+        frame.append(fb);
+      }
+      const shot = el("div", "shot"); frame.append(shot); fillShot(shot, m);
+      cell.append(frame);
+    }
     const b = el("div", "badges"); b.append(el("span", "badge", m.name), ...badgesFor(m)); cell.append(b);
     cell.onclick = () => { const j = view.findIndex(v => v.key === m.key); if (j >= 0) { cur = j; render(); } };
     cell.ondblclick = () => toggleOverlay(null);
     c.append(cell);
   });
+  compareFocus(showFocus);
+}
+// Size a Compare photo's frame to the photo as drawn: as large as fits the cell, centred.
+function fitFrame(cell) {
+  const im = cell.querySelector(".frame > img"), f = cell.querySelector(".frame");
+  if (!im || !im.naturalWidth) return;
+  const cw = cell.clientWidth, ch = cell.clientHeight, k = Math.min(cw / im.naturalWidth, ch / im.naturalHeight);
+  const w = im.naturalWidth * k, h = im.naturalHeight * k;
+  Object.assign(f.style, {width: w + "px", height: h + "px", left: (cw - w) / 2 + "px", top: (ch - h) / 2 + "px"});
+}
+window.addEventListener("resize", () => { if (overlay === "compare") $("compare").querySelectorAll(".cell").forEach(fitFrame); });
+// S in Compare: every photo's focus glow at once (loaded only when asked for)
+function compareFocus(on) {
+  const c = $("compare");
+  c.classList.toggle("showfocus", !!on);
+  if (on) for (const fx of c.querySelectorAll("img.fx")) if (!fx.getAttribute("src")) fx.src = fx.dataset.src;
 }
 function renderGrid() {
   const g = $("grid"); g.replaceChildren();
@@ -1182,6 +1227,7 @@ function toggleShot() {
   try { localStorage.setItem("showShot", showShot ? "1" : "0"); } catch (e) {}
   $("shotBtn").classList.toggle("on", showShot);
   fillShot($("shot"), view[cur] && !view[cur].error ? view[cur] : null);
+  if (overlay === "compare") renderCompare();
 }
 watchShot($("shot"), $("mainImg"));
 $("shotBtn").classList.toggle("on", showShot); $("shotBtn").onclick = toggleShot;
