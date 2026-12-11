@@ -441,7 +441,7 @@ async function opened() {
   cur = 0; data = {shots: []}; view = []; sel = new Set(); anchorKey = null; people = null; peopleError = "";
   if (overlay) toggleOverlay(overlay);
   await load(true);
-  if (!data.kind) askKind();
+  if (!data.kind && Object.keys(data.kinds || {}).length) askKind();
 }
 
 // ---------- data ----------
