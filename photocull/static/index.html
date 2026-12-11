@@ -207,6 +207,42 @@ header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-
 
 .modal { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .modal .card { box-shadow: 0 24px 70px rgba(0,0,0,.5); }
+
+/* suggested stars, the report card, Accept, Open in…, best of each person / group / kind of shot */
+#rate .starsbar button.sugg { color: rgba(242,193,78,.38); }
+#rate .starsbar:hover button.sugg { color: var(--star); }
+.thumb .stars.sugg { color: rgba(242,193,78,.55); background: rgba(0,0,0,.45); }
+.badge.smile { background: rgba(40,110,70,.9); color: #dff7e8; }
+#rate .menuwrap { position: relative; display: inline-flex; }
+.menu { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 8; min-width: 220px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.55); display: grid; gap: 2px; }
+.menu button { text-align: left; background: none; border-color: transparent; }
+.menu button:hover:not(:disabled) { background: var(--panel2); }
+.menu button.cur::after { content: "  ✓"; color: var(--accent); }
+.menu .sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.report { position: absolute; left: 12px; bottom: 12px; z-index: 4; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 60px); overflow: auto;
+  background: rgba(20,21,24,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font-size: 13px; }
+.report h3 { margin: 0 0 2px; font-size: 15px; display: flex; align-items: baseline; gap: 8px; }
+.report h3 .st { color: var(--star); letter-spacing: 1px; }
+.report h3 .st .off { color: #3a3d43; }
+.report h3 .sc { color: var(--muted); font-weight: 500; font-size: 13px; margin-left: auto; }
+.report .sub { color: var(--muted); margin-bottom: 8px; }
+.report .row { display: grid; grid-template-columns: 70px 1fr; gap: 2px 10px; align-items: center; padding: 4px 0; }
+.report .row .l { color: var(--muted); }
+.report .row .bar { height: 5px; border-radius: 3px; background: #2c2f34; overflow: hidden; }
+.report .row .bar i { display: block; height: 100%; border-radius: 3px; }
+.report .row.good .bar i { background: var(--best); } .report .row.ok .bar i { background: var(--warn); } .report .row.bad .bar i { background: var(--reject); }
+.report .row .n { grid-column: 2; color: var(--text); }
+.report .row.na .n { color: var(--muted); }
+.report .foot { color: var(--muted); margin-top: 8px; font-size: 12px; }
+#list .ghead { display: flex; align-items: center; gap: 6px; }
+#list .ghead img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
+#list .ghead b { color: var(--text); font-weight: 600; }
+.kinds { display: grid; gap: 8px; margin-top: 12px; }
+.kinds button { display: block; width: 100%; text-align: left; padding: 10px 14px; border-radius: 10px; white-space: normal; }
+.kinds button b { display: block; font-size: 15px; }
+.kinds button span { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -243,6 +279,7 @@ header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-
       <div id="boxes"></div>
       <div class="badges" id="badges"></div>
       <div class="shot" id="shot" hidden></div>
+      <div class="report hidden" id="report"></div>
       <div id="compare" class="hidden"></div>
       <div id="grid" class="hidden"></div>
     </div>
@@ -252,8 +289,18 @@ header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-
         <button id="rejectBtn" title="Reject this photo (X). Click again to undo (U)">✕ Reject <kbd>X</kbd></button>
       </span>
       <span class="starsbar" id="starsBar" title="Star rating (1–5). Click the same star again to clear it (0)"></span>
+      <button id="acceptBtn" title="Accept: pick this photo with its suggested stars (your own stars stay), then go to the next group (A)">Accept <kbd>A</kbd></button>
+      <button id="reportBtn" title="Why these stars: what's good about this photo and what isn't (I)">Report <kbd>I</kbd></button>
       <span class="hint" id="rateHint"></span>
       <span class="spacer"></span>
+      <span class="menuwrap">
+        <span class="seg">
+          <button id="editorBtn" title="Open in your editor (O): the copy in Selects once it's there; a RAW opens in its RAW converter">Open <kbd>O</kbd></button>
+          <button id="editorMenuBtn" title="Open photos in a different app">▾</button>
+        </span>
+        <div class="menu hidden" id="editorMenu"></div>
+      </span>
+      <button id="revealBtn" title="Show the original file in Finder (R)">Show file <kbd>R</kbd></button>
       <button class="nav" id="prevBtn" title="Previous photo (←)">←</button>
       <span class="pos" id="pos"></span>
       <button class="nav" id="nextBtn" title="Next photo (→)">→</button>
@@ -263,14 +310,20 @@ header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-
   </div>
   <aside id="side">
     <div class="controls">
+      <div class="sec">This shoot</div>
+      <select id="kind" title="What kind of shoot this is: it changes what the suggested stars weigh most"></select>
       <div class="sec">Show</div>
-      <div class="row seg">
-        <button id="modeAll" class="on" title="Every photo">All photos</button>
-        <button id="modeBest" title="Only the suggested best of each group, plus photos on their own">Best of each</button>
-      </div>
+      <select id="mode" title="Every photo, or the photos sorted so the best of each moment, person, group of people or kind of shot comes first (B: All photos / Best of each moment)">
+        <option value="all">All photos</option>
+        <option value="best">Best of each moment</option>
+        <option value="person">Best of each person</option>
+        <option value="together">Best of each group of people</option>
+        <option value="type">Best of each kind of shot</option>
+      </select>
       <select id="order" title="Order">
         <option value="time">Order: as taken (groups together)</option>
         <option value="sharp">Order: sharpest first</option>
+        <option value="quality">Order: best first (suggested stars)</option>
       </select>
       <select id="filter" title="Show only…">
         <option value="all">Show: everything</option>
@@ -278,6 +331,9 @@ header .folder b { color: var(--text); font-weight: 600; overflow: hidden; text-
         <option value="pick">Picks</option>
         <option value="reject">Rejects</option>
         <option value="rated">Rated 3★ and up</option>
+        <option value="sugg4">Suggested 4★ and up</option>
+        <option value="sugg5">Suggested 5★</option>
+        <option value="smiling">Smiling</option>
         <option value="problems">Possible problems</option>
         <option value="eyes">Eyes closed</option>
         <option value="blurry">Blurry / out of focus</option>
@@ -330,6 +386,14 @@ let zoom = false, showBoxes = false, showFocus = false;
 let lastProgress = null;
 let sel = new Set();     // keys selected with the mouse (click, Cmd/Ctrl-click, Shift-click) or Shift+arrows
 let anchorKey = null;    // where a Shift-click range starts
+let people = null;       // {people: [{id, face, photos}], of: {key: [ids]}} once worked out for this shoot
+let peopleError = "";
+let shotCount = 0;
+let showReport = false;
+let editorInfo = null;   // {editor: {name, path}, found: [...]}
+let bucketsNow = new Map();  // in the "best of each" person / group / kind modes: id -> {label, faces, shots}
+const TYPES = {closeup: "Close-ups", medium: "Medium shots", wide: "Wide shots", group: "Groups", scene: "No people"};
+const BUCKETS = ["person", "together", "type"];
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: H, body: JSON.stringify(body)});
@@ -374,9 +438,10 @@ async function openPath(path) {
 async function opened() {
   // a fresh start for whichever shoot is open now, even the same one again
   $("start").classList.add("hidden"); $("work").classList.remove("hidden"); $("rescanBtn").classList.remove("hidden");
-  cur = 0; data = {shots: []}; view = []; sel = new Set(); anchorKey = null;
+  cur = 0; data = {shots: []}; view = []; sel = new Set(); anchorKey = null; people = null; peopleError = "";
   if (overlay) toggleOverlay(overlay);
   await load(true);
+  if (!data.kind) askKind();
 }
 
 // ---------- data ----------
@@ -396,13 +461,21 @@ async function load(first) {
   $("peopleBtn").classList.toggle("hidden", !d.excluded_people);
   $("putBackBtn").classList.toggle("hidden", !d.in_deletes);
   showProgress(d.progress);
+  if (otherShoot || d.shots.length !== shotCount) { people = null; peopleError = ""; }  // new photos: tell people apart again
+  shotCount = d.shots.length;
+  fillKinds();
+  if (people === null && (mode === "person" || mode === "together") && !peopleError && !["analysing", "scanning", "scoring"].includes(d.progress.phase)) loadPeople();
   rebuild(keep);
   if (first) render();
 }
 function showProgress(p) {
   lastProgress = p;
   const box = $("progress"); box.replaceChildren();
-  if (p.phase === "analysing" || p.phase === "scanning") {
+  if (p.phase === "scoring") {
+    const bar = el("span", "bar"); const fill = el("i"); bar.append(fill);
+    fill.style.width = (p.total ? 100 * p.done / p.total : 0) + "%";
+    box.append(bar, "Scoring colour and framing " + p.done + " / " + p.total);
+  } else if (p.phase === "analysing" || p.phase === "scanning") {
     const bar = el("span", "bar"); const fill = el("i"); bar.append(fill);
     fill.style.width = (p.total ? 100 * p.done / p.total : 0) + "%";
     box.append(bar, p.phase === "scanning" ? "Looking for photos…" :
@@ -419,23 +492,61 @@ function matches(s, f) {
   if (f === "pick") return s.flag === "pick";
   if (f === "reject") return s.flag === "reject";
   if (f === "rated") return s.rating >= 3;
+  if (f === "sugg4") return s.stars_suggested >= 4;
+  if (f === "sugg5") return s.stars_suggested >= 5;
+  if (f === "smiling") return s.smiling > 0;
   const p = s.problems || [];
   if (f === "problems") return p.length > 0 || !!s.error;
   if (f === "eyes") return p.some(x => x.startsWith("eyes closed"));
   if (f === "blurry") return p.includes("blurry") || p.includes("faces out of focus") || p.includes("softer than the others");
   return true;
 }
+// The "best of each" person / group of people / kind of shot modes: every photo, sorted into those, best first.
+function buckets() {
+  const ok = data.shots.filter(s => !s.error), by = new Map();
+  const add = (id, label, s, faces) => { if (!by.has(id)) by.set(id, {id, label, faces, shots: []}); by.get(id).shots.push(s); };
+  if (mode === "type") for (const s of ok) add(s.shot_type || "scene", TYPES[s.shot_type] || TYPES.scene, s, []);
+  else {
+    if (!people) return null;
+    const face = Object.fromEntries(people.people.map(p => [p.id, p.face]));
+    for (const s of ok) {
+      const ids = people.of[s.key] || [];
+      if (mode === "person") for (const id of ids) add("p" + id, "Person " + id, s, [face[id]]);
+      else if (ids.length >= 2) { const k = [...ids].sort((a, b) => a - b); add("g" + k.join("-"), k.length + " people together", s, k.map(id => face[id])); }
+    }
+  }
+  const out = [...by.values()];
+  for (const b of out) b.shots.sort((a, c) => (c.quality ?? 0) - (a.quality ?? 0));
+  if (mode === "type") out.sort((a, b) => Object.keys(TYPES).indexOf(a.id) - Object.keys(TYPES).indexOf(b.id));
+  else out.sort((a, b) => b.shots.length - a.shots.length);
+  return out;
+}
+const gk = s => s ? (s._b ?? s.group) : undefined;  // which group a shot is shown in: its moment, or its person / group / kind
 function rebuild(keepKey) {
   const f = $("filter").value;
-  // "Best of each": the suggestion, or the sharpest frame of a group with none (every frame soft), so no moment is hidden
-  view = data.shots.filter(s => (mode === "all" || s.suggested || s.lead || s.group_size === 1 || s.group == null) && matches(s, f));
-  if ($("order").value === "sharp") view = [...view].sort((a, b) => (b.sharp_score ?? -1) - (a.sharp_score ?? -1));
+  bucketsNow = new Map();
+  if (BUCKETS.includes(mode)) {
+    const bs = buckets() || [];
+    view = [];
+    for (const b of bs) {
+      bucketsNow.set(b.id, b);
+      b.shots.filter(s => matches(s, f)).forEach((s, i) => view.push({...s, _b: b.id, _top: i === 0}));
+    }
+  } else {
+    // "Best of each": the suggestion, or the sharpest frame of a group with none (every frame soft), so no moment is hidden
+    view = data.shots.filter(s => (mode === "all" || s.suggested || s.lead || s.group_size === 1 || s.group == null) && matches(s, f));
+    if ($("order").value === "sharp") view = [...view].sort((a, b) => (b.sharp_score ?? -1) - (a.sharp_score ?? -1));
+    if ($("order").value === "quality") view = [...view].sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1));
+  }
   const i = keepKey ? view.findIndex(s => s.key === keepKey) : -1;
   cur = i >= 0 ? i : Math.min(cur, Math.max(0, view.length - 1));
   renderList(); renderCounts();
   if (!keepKey || i < 0) render(); else { renderStrip(); renderBadges(); }
 }
-function groupOf(s) { return s && s.group != null ? data.shots.filter(x => x.group === s.group) : (s ? [s] : []); }
+function groupOf(s) {
+  if (s && s._b != null && bucketsNow.has(s._b)) return bucketsNow.get(s._b).shots.slice(0, 40);
+  return s && s.group != null ? data.shots.filter(x => x.group === s.group) : (s ? [s] : []);
+}
 function renderCounts() {
   const picks = data.shots.filter(s => s.flag === "pick").length;
   const rejects = data.shots.filter(s => s.flag === "reject").length;
@@ -448,11 +559,12 @@ function renderCounts() {
 
 // ---------- rendering ----------
 function thumbEl(s, isCur) {
-  const t = el("div", "thumb" + (isCur ? " cur" : "") + (s.suggested ? " best" : "") + (s.flag === "reject" ? " rejected" : "") + (sel.size > 1 && sel.has(s.key) ? " multi" : ""));
+  const t = el("div", "thumb" + (isCur ? " cur" : "") + ((s._b != null ? s._top : s.suggested) ? " best" : "") + (s.flag === "reject" ? " rejected" : "") + (sel.size > 1 && sel.has(s.key) ? " multi" : ""));
   if (!s.error) { const i = el("img"); i.loading = "lazy"; i.src = img(s.key, "s"); i.alt = s.name; t.append(i); }
   else t.append(el("div", "warn", "can't read"));
   if (s.flag) t.append(el("span", "flag " + s.flag, s.flag === "pick" ? "PICK" : "REJECT"));
   if (s.rating) t.append(el("span", "stars", stars(s.rating)));
+  else if (s.stars_suggested) { const g = el("span", "stars sugg", stars(s.stars_suggested)); g.title = "Suggested"; t.append(g); }
   if (s.sharp_score != null) t.append(el("span", "sharpnum", String(s.sharp_score)));
   if ((s.problems || []).length && !s.suggested) t.append(el("span", "warn", "!"));
   t.title = s.name + ((s.problems || []).length ? " — " + s.problems.join(", ") : "");
@@ -460,13 +572,22 @@ function thumbEl(s, isCur) {
 }
 function renderList() {
   const list = $("list"); list.replaceChildren();
-  if (!view.length) { list.append(el("div", "empty", data.shots.length ? "Nothing matches this filter." : "No photos analysed yet…")); return; }
+  if (BUCKETS.includes(mode) && mode !== "type" && !people) {
+    list.append(el("div", "empty", peopleError || "Telling people apart… (the first time, this downloads the face-matching model, 39 MB)")); return;
+  }
+  if (!view.length) { list.append(el("div", "empty", data.shots.length ? (mode === "together" ? "No photos with two or more of the same people." : "Nothing matches this filter.") : "No photos analysed yet…")); return; }
   let box = null, lastGroup = undefined;
   view.forEach((s, i) => {
-    if (s.group !== lastGroup || s.group == null) {
-      box = el("div", "group" + (s.group_size > 1 ? " multi" : ""));
-      if (s.group_size > 1) box.append(el("div", "ghead", "Group of " + s.group_size));
-      list.append(box); lastGroup = s.group;
+    if (gk(s) !== lastGroup || gk(s) == null) {
+      const b = s._b != null ? bucketsNow.get(s._b) : null;
+      box = el("div", "group" + (b || s.group_size > 1 ? " multi" : ""));
+      if (b) {
+        const h = el("div", "ghead");
+        for (const [k, fi] of b.faces.slice(0, 4)) h.append(faceImg(k, fi));
+        h.append(el("b", "", b.label), " · " + b.shots.length + (b.shots.length === 1 ? " photo" : " photos") + ", best first");
+        box.append(h);
+      } else if (s.group_size > 1) box.append(el("div", "ghead", "Group of " + s.group_size));
+      list.append(box); lastGroup = gk(s);
     }
     const t = thumbEl(s, i === cur); t.dataset.i = i;
     t.onclick = e => clickThumb(i, e);
@@ -491,6 +612,7 @@ function badgesFor(s) {
     b.onmouseenter = () => setFocusOverlay(true, true); b.onmouseleave = () => setFocusOverlay(showFocus, true);
     out.push(b);
   }
+  if (s.smiling) out.push(el("span", "badge smile", "☺ " + (s.main_faces > 1 ? s.smiling + " of " + s.main_faces + " smiling" : "smiling")));
   if (s.excluded) out.push(el("span", "badge excluded", "Excluded person"));
   if (s.suggested) out.push(el("span", "badge best", "★ Suggested: " + (s.reasons.join(", ") || "best of group")));
   for (const p of s.problems || []) out.push(el("span", "badge problem", p));
@@ -535,15 +657,121 @@ function renderRate() {
   $("rejectBtn").classList.toggle("isReject", !!s && s.flag === "reject");
   const bar = $("starsBar"); bar.replaceChildren();
   for (let i = 1; i <= 5; i++) {
-    const b = el("button", s && s.rating >= i ? "lit" : "", "★"); b.title = i + (i === 1 ? " star" : " stars") + " (" + i + ")";
+    const sugg = s && !s.rating && s.stars_suggested >= i;
+    const b = el("button", s && s.rating >= i ? "lit" : sugg ? "sugg" : "", "★");
+    b.title = i + (i === 1 ? " star" : " stars") + " (" + i + ")" + (s && !s.rating && s.stars_suggested ? ". Suggested: " + s.stars_suggested + " (A accepts it)" : "");
     b.onmousedown = e => e.preventDefault();  // keep the keyboard on the page, not the button
     b.onclick = () => mark({rating: s && s.rating === i ? 0 : i});
     bar.append(b);
   }
-  $("rateHint").textContent = n > 1 ? "applies to " + n + " selected" : "";
+  $("rateHint").textContent = n > 1 ? "applies to " + n + " selected" : s && !s.rating && s.stars_suggested ? "suggested" : "";
+  $("reportBtn").classList.toggle("on", showReport);
+  renderReport();
   $("pos").textContent = view.length ? (cur + 1) + " / " + view.length : "";
   $("prevBtn").disabled = cur <= 0; $("nextBtn").disabled = cur >= view.length - 1;
 }
+// The report card: why a photo got its suggested stars, check by check, in plain words.
+function renderReport() {
+  const box = $("report"), s = view[cur];
+  box.classList.toggle("hidden", !showReport || !s || !s.report || overlay != null);
+  if (!showReport || !s || !s.report) return;
+  box.replaceChildren();
+  const h = el("h3"); h.append("Suggested ", (() => { const st = el("span", "st", "★".repeat(s.stars_suggested || 0)); st.append(el("span", "off", "★".repeat(5 - (s.stars_suggested || 0)))); return st; })(), el("span", "sc", s.quality + " / 100"));
+  box.append(h, el("div", "sub", (data.kinds && data.kinds[data.kind || "general"] || "") + " · " + (TYPES[s.shot_type] || "").replace(/s$/, "").toLowerCase() +
+    (s.rating ? " · you gave it " + "★".repeat(s.rating) : "")));
+  for (const r of s.report) {
+    const row = el("div", "row " + (r.v == null ? "na" : r.tone));
+    const bar = el("div", "bar"), fill = el("i"); fill.style.width = (r.v == null ? 0 : Math.round(100 * r.v)) + "%"; bar.append(fill);
+    row.append(el("span", "l", r.label), bar, el("span", "n", r.note));
+    box.append(row);
+  }
+  box.append(el("div", "foot", "Stars are shared out across the shoot (about the top 10% get 5) and capped by problems: blurry 1, eyes closed or softer than another frame 2, exposure 3. Only the best frame of a moment keeps the top stars."));
+}
+function toggleReport() { showReport = !showReport; renderRate(); }
+
+// Accept: pick the photo(s) with their suggested stars (stars you gave stay), then move on to the next group.
+async function accept() {
+  const keys = overlay === "compare" ? [groupOf(view[cur])[compareSel]].filter(Boolean).map(s => s.key) : selectedKeys();
+  if (!keys.length) return;
+  const byStars = new Map();
+  for (const k of keys) {
+    const s = data.shots.find(x => x.key === k); if (!s) continue;
+    const n = s.rating ? null : (s.stars_suggested || null);
+    if (!byStars.has(n)) byStars.set(n, []); byStars.get(n).push(k);
+  }
+  try { for (const [n, ks] of byStars) await api("/api/mark", n ? {keys: ks, flag: "pick", rating: n} : {keys: ks, flag: "pick"}); }
+  catch (e) { await load(true); return; }
+  for (const s of data.shots) if (keys.includes(s.key)) { s.flag = "pick"; if (!s.rating && s.stars_suggested) s.rating = s.stars_suggested; }
+  const keep = view[cur] ? view[cur].key : keys[0], at = cur;
+  rebuild(keep);
+  if (BUCKETS.includes(mode)) cur = Math.min(at, view.length - 1);  // a photo can be in more than one person's group: stay in this one
+  if (keys.length === 1 && overlay !== "compare") goGroup(1); else render();
+}
+
+// What kind of shoot: asked when a shoot is first opened, changeable any time in the side panel.
+function fillKinds() {
+  const k = $("kind"); k.replaceChildren();
+  for (const [id, label] of Object.entries(data.kinds || {})) { const o = el("option", "", label); o.value = id; k.append(o); }
+  k.value = data.kind || "general";
+}
+const KIND_HELP = {people: "Weddings, parties, family: eyes open and smiles count most after focus.", portraits: "One or two people posing: focus on the eyes, expression and framing.",
+  action: "Sport, motorsport, animals moving: focus and timing first, smiles hardly matter.", scenery: "Landscapes and travel: colour, contrast, a level horizon and light.",
+  general: "A bit of everything: a balance of all of it."};
+function askKind() {
+  modal(c => {
+    c.append(el("h2", "", "What kind of shoot is this?"));
+    c.append(el("p", "", "It changes what the suggested stars weigh most. You can change it any time under This shoot."));
+    const box = el("div", "kinds");
+    for (const [id, label] of Object.entries(data.kinds || {})) {
+      const b = el("button", id === "general" ? "" : ""); b.append(el("b", "", label), el("span", "", KIND_HELP[id] || ""));
+      b.onclick = () => { closeModal(); setKind(id); };
+      box.append(b);
+    }
+    c.append(box);
+  });
+}
+async function setKind(k) {
+  try { await api("/api/kind", {kind: k}); } catch (e) { alert(e.message); return; }
+  await load(false); render();
+}
+
+// Best of each person / group of people: people are told apart by their faces, within this shoot only.
+let peopleLoading = false;
+async function loadPeople() {
+  if (peopleLoading) return;
+  peopleLoading = true; peopleError = "";
+  try { people = await api("/api/people"); }
+  catch (e) { peopleError = "Couldn't tell people apart: " + e.message; }
+  finally { peopleLoading = false; }
+  if (BUCKETS.includes(mode)) { rebuild(view[cur] && view[cur].key); render(); }
+}
+
+// Open in: the editor photos open in (Photoshop if it's here, or whichever was chosen) and showing the file.
+async function loadEditors(body) {
+  try { editorInfo = await api("/api/editors", body); } catch (e) { alert(e.message); return; }
+  if (editorInfo.cancelled) { editorInfo = await api("/api/editors"); }
+  const name = editorInfo.editor ? editorInfo.editor.name.replace(/^Adobe /, "") : "default app";
+  $("editorBtn").replaceChildren("Open in " + name + " ", el("kbd", "", "O"));
+  $("selectsPsBtn").textContent = "Picks in " + name;
+}
+function editorMenu() {
+  const m = $("editorMenu");
+  if (!m.classList.contains("hidden")) { m.classList.add("hidden"); return; }
+  m.replaceChildren();
+  const cur = editorInfo && editorInfo.editor ? editorInfo.editor.path : null;
+  for (const e of (editorInfo && editorInfo.found) || []) {
+    const b = el("button", e.path === cur ? "cur" : "", e.name);
+    b.onclick = async () => { m.classList.add("hidden"); await loadEditors({path: e.path}); };
+    m.append(b);
+  }
+  if (editorInfo && editorInfo.found && editorInfo.found.length) m.append(el("div", "sep"));
+  const other = el("button", "", "Choose another app…");
+  other.onclick = async () => { m.classList.add("hidden"); await loadEditors({choose: true}); };
+  m.append(other);
+  m.classList.remove("hidden");
+}
+document.addEventListener("mousedown", e => { if (!e.target.closest(".menuwrap")) $("editorMenu").classList.add("hidden"); });
+
 function renderStrip() {
   const s = view[cur]; const strip = $("strip"); strip.replaceChildren();
   if (!s) return;
@@ -616,10 +844,13 @@ function toggleOverlay(which) {
   $("gridBtn").classList.toggle("on", overlay === "grid");
   if (overlay === "compare") renderCompare();
   if (overlay === "grid") renderGrid();
+  renderReport();
 }
 function setMode(m, keepKey) {
   mode = m;
-  $("modeAll").classList.toggle("on", m === "all"); $("modeBest").classList.toggle("on", m === "best");
+  $("mode").value = m;
+  $("order").disabled = BUCKETS.includes(m);
+  if ((m === "person" || m === "together") && !people) loadPeople();
   rebuild(keepKey || (view[cur] && view[cur].key)); render();
 }
 
@@ -665,12 +896,12 @@ function selectedKeys() { return sel.size > 1 ? view.filter(v => sel.has(v.key))
 function goGroup(dir) {
   const s = view[cur]; if (!s) return;
   let i = cur;
-  while (i + dir >= 0 && i + dir < view.length && view[i + dir].group === s.group && s.group != null) i += dir;
+  while (i + dir >= 0 && i + dir < view.length && gk(view[i + dir]) === gk(s) && gk(s) != null) i += dir;
   i += dir;
   if (i < 0 || i >= view.length) return;
   // land on the suggested shot of the next group when there is one
-  const g = view[i].group;
-  if (g != null) { const best = view.findIndex(v => v.group === g && v.suggested); if (best >= 0) i = best; else if (dir < 0) while (i > 0 && view[i - 1].group === g) i--; }
+  const g = gk(view[i]);
+  if (g != null) { const best = view.findIndex(v => gk(v) === g && (v._b != null ? v._top : v.suggested)); if (best >= 0) i = best; else if (dir < 0) while (i > 0 && gk(view[i - 1]) === g) i--; }
   go(i);
 }
 async function mark(fields) {
@@ -687,7 +918,7 @@ async function mark(fields) {
 }
 async function openFile(app) {
   const s = view[cur]; if (!s) return;
-  if (app === "photoshop" && sel.size > 1) { await openInPhotoshop(selectedKeys()); return; }
+  if ((app === "photoshop" || app === "editor") && sel.size > 1) { await openInPhotoshop(selectedKeys()); return; }
   try { await api("/api/openfile", {key: s.key, app}); } catch (e) { alert(e.message); }
 }
 async function openSelectsFolder() {
@@ -859,7 +1090,8 @@ function help() {
     const rows = [["← →", "previous / next photo"], ["↑ ↓", "previous / next group (lands on the suggested best)"], ["P", "pick"], ["X", "reject"], ["U", "undo pick / reject"],
       ["1 – 5", "star rating"], ["0", "clear stars"], ["C", "compare the group side by side (← → choose, P/X mark)"], ["G", "grid of all photos"],
       ["Z or click", "zoom to 100% (move the mouse to look around)"], ["F", "show faces (red = eyes closed; click a face to exclude that person)"], ["S, or hover Sharpness", "show which parts are in focus (green glow)"], ["E", "show the camera settings in the photo's corner"], ["B", "switch All photos / Best of each group"],
-      ["O", "open in Photoshop: the copy in Selects once it's there (RAW opens in Camera Raw)"], ["R", "show in Finder"],
+      ["A", "accept: pick this photo with its suggested stars, then go to the next group"], ["I", "report: why it got its suggested stars"],
+      ["O", "open in your editor (Photoshop, or the one chosen with ▾): the copy in Selects once it's there; a RAW opens in Camera Raw"], ["R", "show the original file in Finder"],
       ["Click", "select a photo"], ["⌘ / Ctrl-click", "add or remove a photo from the selection"], ["Shift-click", "select everything in between"],
       ["Shift ← →", "extend the selection"], ["⌘ / Ctrl A", "select everything shown"], ["P X U 1–5", "mark every selected photo at once"],
       ["Esc", "clear the selection, close compare / grid / zoom"]];
@@ -891,7 +1123,7 @@ document.addEventListener("keydown", e => {
     c: () => toggleOverlay("compare"), g: () => toggleOverlay("grid"), z: () => setZoom(!zoom),
     f: () => toggleFaces(), b: () => setMode(mode === "all" ? "best" : "all"),
     s: () => setFocusOverlay(!showFocus), e: toggleShot,
-    o: () => openFile("photoshop"), r: () => openFile("reveal"), "?": help,
+    o: () => openFile("editor"), r: () => openFile("reveal"), "?": help, a: accept, i: toggleReport,
     escape: () => { if (zoom) setZoom(false); else if (sel.size > 1) { sel = new Set(view[cur] ? [view[cur].key] : []); render(); renderCounts(); } else if (overlay) toggleOverlay(overlay); },
     enter: () => { if (overlay === "grid") toggleOverlay(null); },
   }[k];
@@ -1001,13 +1233,17 @@ checkUpdate();
 
 $("chooseBtn").onclick = choose; $("chooseBig").onclick = choose;
 $("typedGo").onclick = () => { const p = $("typedPath").value.trim(); if (p) openPath(p); };
-for (const id of ["pickBtn", "rejectBtn", "prevBtn", "nextBtn"]) $(id).addEventListener("mousedown", e => e.preventDefault());
+for (const id of ["pickBtn", "rejectBtn", "prevBtn", "nextBtn", "acceptBtn", "reportBtn", "editorBtn", "editorMenuBtn", "revealBtn"]) $(id).addEventListener("mousedown", e => e.preventDefault());
+$("acceptBtn").onclick = accept; $("reportBtn").onclick = toggleReport;
+$("editorBtn").onclick = () => openFile("editor"); $("editorMenuBtn").onclick = editorMenu; $("revealBtn").onclick = () => openFile("reveal");
+loadEditors();
 $("pickBtn").onclick = () => { const s = view[cur]; mark({flag: s && s.flag === "pick" ? "" : "pick"}); };
 $("rejectBtn").onclick = () => { const s = view[cur]; mark({flag: s && s.flag === "reject" ? "" : "reject"}); };
 $("prevBtn").onclick = () => go(cur - 1);
 $("nextBtn").onclick = () => go(cur + 1);
 $("typedPath").addEventListener("keydown", e => { if (e.key === "Enter") $("typedGo").click(); });
-$("modeAll").onclick = () => setMode("all"); $("modeBest").onclick = () => setMode("best");
+$("mode").onchange = () => setMode($("mode").value);
+$("kind").onchange = () => setKind($("kind").value);
 $("filter").onchange = () => { rebuild(view[cur] && view[cur].key); render(); };
 $("order").onchange = () => { rebuild(view[cur] && view[cur].key); render(); };
 $("compareBtn").onclick = () => toggleOverlay("compare");
@@ -1041,7 +1277,7 @@ window.addEventListener("focus", async () => {
 setInterval(async () => {
   if ($("work").classList.contains("hidden")) return;
   const p = lastProgress;
-  if (p && (p.phase === "analysing" || p.phase === "scanning")) { try { await load(false); } catch (e) {} }
+  if (p && (p.phase === "analysing" || p.phase === "scanning" || p.phase === "scoring")) { try { await load(false); } catch (e) {} }
 }, 2500);
 
 (async () => { if (await refreshStatus()) await opened(); })();

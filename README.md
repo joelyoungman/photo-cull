@@ -43,7 +43,14 @@ To remove Photo Cull, delete it from Applications and delete the folder
 ## Use
 
 1. Click **Choose shoot folder…** and pick the job's folder. Sub-folders (one per memory card, say) are included.
+   It asks what kind of shoot it is (people and events, portraits, sport and action, landscape and travel, or
+   mixed): that sets what the suggested stars weigh most. Change it any time under **This shoot**.
    Photos appear as they're analysed: roughly a few minutes for a few hundred photos.
+   Every photo gets **suggested stars** (dim stars until you rate it) from focus, eyes open, smiles, exposure,
+   contrast, colour, framing (rule of thirds) and a level horizon. Stars are shared out across the shoot (about the
+   top 10% get 5), capped by problems, and only the best frame of a moment keeps the top stars. **I** shows the
+   report: each check with a bar and a note in plain words. **Show** can also sort the shoot into the best of each
+   person, each group of people, or each kind of shot (close-ups, medium, wide, groups, no people).
 2. Go through the photos with the keyboard, or click **✓ Pick**, **✕ Reject** and the stars under the photo (they
    light up to show the photo's marks; click again to undo):
 
@@ -59,9 +66,11 @@ To remove Photo Cull, delete it from Applications and delete the folder
 | **F** | show the faces it found (red = eyes closed) |
 | **S** (or hover Sharpness) | show which parts are in focus (green glow) |
 | **E** | show the camera settings (shutter, aperture, ISO, focal length, camera) in the photo's corner; on by default |
-| **B** | switch between *All photos* and *Best of each group* (the fastest first pass) |
-| **O** | open in Photoshop: the copy in Selects once it's there (a RAW opens in Camera Raw) |
-| **R** | show in Finder |
+| **A** | accept: pick the photo with its suggested stars, then go to the next group |
+| **I** | report: why the photo got its suggested stars |
+| **B** | switch between *All photos* and *Best of each moment* (the fastest first pass) |
+| **O** | open in your editor (Photoshop if it's installed; **▾** picks Lightroom, Affinity, Capture One, Pixelmator or any app): the copy in Selects once it's there (a RAW opens in its RAW converter) |
+| **R** | show the original file in Finder |
 | click, **⌘/Ctrl-click**, **Shift-click** | select one, add or remove one, select a range (**⌘/Ctrl-A** selects all, **Shift ← →** extends) |
 | **?** | this list |
 

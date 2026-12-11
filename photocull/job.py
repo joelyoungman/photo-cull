@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import photos, quality
+from . import aesthetics, photos, quality
 
 ANALYSIS_V = 3  # bump to re-analyse every shot after changing what we measure (3: focus judged on the eyes)
 WORKERS = 2  # at most 2 cores busy (measured: 1.7 on average); the rest of the computer stays free
@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS shots (
   key TEXT PRIMARY KEY, files TEXT, source TEXT, sig TEXT, error TEXT,
   taken TEXT, camera TEXT, serial TEXT, iso INTEGER, exposure TEXT, fnumber REAL, focal REAL,
   width INTEGER, height INTEGER, sharpness REAL, brightness REAL, dark REAL, blown REAL,
-  faces TEXT, phash TEXT, vec BLOB, focus_x REAL, focus_y REAL, focus_sharp REAL
+  faces TEXT, phash TEXT, vec BLOB, focus_x REAL, focus_y REAL, focus_sharp REAL, looks TEXT
 );
 CREATE TABLE IF NOT EXISTS marks (key TEXT PRIMARY KEY, rating INTEGER DEFAULT 0, flag TEXT DEFAULT '', updated REAL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -164,6 +164,8 @@ class Job:
         for col in ("focus_x", "focus_y", "focus_sharp"):  # databases from before v0.3
             if col not in have:
                 self.db.execute(f"ALTER TABLE shots ADD COLUMN {col} REAL")
+        if "looks" not in have:  # databases from before v0.5: measured by _score_looks() on the next analysis
+            self.db.execute("ALTER TABLE shots ADD COLUMN looks TEXT")
         if "prev" not in [c[1] for c in self.db.execute("PRAGMA table_info(excluded)")]:
             self.db.execute("ALTER TABLE excluded ADD COLUMN prev TEXT")  # the mark a photo had before it was excluded
         v = self.db.execute("SELECT value FROM meta WHERE key='analysis_v'").fetchone()
@@ -234,6 +236,8 @@ class Job:
                     self._invalidate()
         self._invalidate()
         if not self._stop.is_set():
+            self._score_looks()
+        if not self._stop.is_set():
             try:
                 check_excluded(self)
             except Exception as e:  # never let this spoil the analysis itself
@@ -257,12 +261,13 @@ class Job:
             img = photos.shrink(big, quality.ANALYSE_PX)
             q = quality.assess(img, big, focus)
             del big
+            looks = aesthetics.measure(np.asarray(photos.shrink(img, 1024)), [f["box"] for f in q["faces"] if f["main"]], focus)
             row.update(taken=exif.get("taken"), camera=exif.get("camera"), serial=exif.get("serial"), iso=exif.get("iso"),
                        exposure=exif.get("exposure"), fnumber=exif.get("fnumber"), focal=exif.get("focal"),
                        width=w, height=h, sharpness=q["sharpness"], brightness=q["brightness"], dark=q["dark"],
                        blown=q["blown"], faces=json.dumps(q["faces"]), phash=q["phash"],
                        focus_x=focus[0] if focus else None, focus_y=focus[1] if focus else None,
-                       focus_sharp=q["focus_sharp"],
+                       focus_sharp=q["focus_sharp"], looks=json.dumps(looks),
                        vec=q["vec"].astype(np.float32).tobytes())
             name = self._thumb_name(shot.key)
             for size, px in THUMB_PX.items():
@@ -272,6 +277,54 @@ class Job:
         except Exception as e:
             row.update(sig=None, error=_describe(path, e))
         return row
+
+    def _score_looks(self):
+        """Colour, contrast, framing and level for shots analysed before they were measured (or measured an older
+        way), from the large previews already made: quick, and the originals aren't read again."""
+        with self.lock:
+            rows = self.db.execute("SELECT key, faces, focus_x, focus_y, looks FROM shots WHERE error IS NULL AND sig IS NOT NULL").fetchall()
+        todo = [r for r in rows if not r[4] or json.loads(r[4]).get("v") != aesthetics.LOOKS_V]
+        if not todo:
+            return
+        p = self.progress
+        p.update(phase="scoring", done=0, total=len(todo), current="")
+
+        def one(r):
+            from PIL import Image
+
+            key, faces, fx, fy, _ = r
+            try:
+                img = photos.shrink(Image.open(self.thumb(key, "l")).convert("RGB"), 1024)
+            except OSError:
+                return key, None
+            main = [f["box"] for f in json.loads(faces or "[]") if f.get("main")]
+            return key, aesthetics.measure(np.asarray(img), main, (fx, fy) if fx is not None else None)
+
+        with ThreadPoolExecutor(WORKERS, initializer=background_thread) as pool:
+            for key, looks in pool.map(one, todo):
+                if self._stop.is_set():
+                    break
+                if looks is not None:
+                    with self.lock:
+                        self.db.execute("UPDATE shots SET looks = ? WHERE key = ?", (json.dumps(looks), key))
+                p["done"] += 1
+                if p["done"] % 25 == 0:
+                    self._invalidate()
+        self._invalidate()
+
+    # ---------- what kind of shoot ----------
+
+    def kind(self):
+        with self.lock:
+            row = self.db.execute("SELECT value FROM meta WHERE key='kind'").fetchone()
+        return row[0] if row and row[0] in aesthetics.KINDS else None
+
+    def set_kind(self, kind):
+        if kind not in aesthetics.KINDS:
+            raise ValueError("unknown kind of shoot")
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('kind', ?)", (kind,))
+        self._invalidate()
 
     @staticmethod
     def _thumb_name(key):
@@ -349,6 +402,7 @@ class Job:
         groups = _group(ok)
         sharp_median = float(np.median([r["sharpness"] for r in ok])) if ok else 0
         out = []
+        soft_keys, best_of = set(), {}
         for gid, members in enumerate(groups):
             scored = _score(members)
             # the suggestion is never a soft frame; if every frame is soft there is none, and the sharpest one
@@ -356,7 +410,11 @@ class Job:
             fine = [s for s in scored if not s[3]]
             best = max(fine, key=lambda s: s[1])[0] if len(members) > 1 and fine else None
             lead = best or max(scored, key=lambda s: (s[4], s[1]))[0]
+            if best is not None:
+                best_of[gid] = best["key"]
             for r, score, reasons, soft, _ in scored:
+                if soft and len(members) > 1:
+                    soft_keys.add(r["key"])
                 problems = _problems(r, sharp_median)
                 if soft and len(members) > 1 and not any(p in problems for p in ("blurry", "faces out of focus")):
                     problems.insert(0, "softer than the others")
@@ -369,6 +427,7 @@ class Job:
         for s in out:
             s["sharp_score"] = scores.get(s["key"])
             s["excluded"] = s["key"] in excluded
+        _judge_all(out, {r["key"]: r for r in ok}, soft_keys, best_of, self.kind() or "general")
         for r in rows:
             if r["error"] or not r["sig"]:
                 out.append({"key": r["key"], "name": Path(r["key"]).name, "files": json.loads(r["files"]), "error": r["error"] or "not analysed yet",
@@ -814,6 +873,63 @@ def _score(members):
             reasons.append("well exposed")
         out.append((r, round(score, 1), reasons, soft, s))
     return out
+
+
+def _judge_all(out, rows, soft_keys, best_of, kind):
+    """Give each shot its overall quality (0-100), suggested stars and a report (aesthetics.judge), then let only
+    the best frame of each moment keep the top stars."""
+    by_group = {}
+    for s in out:
+        r = rows[s["key"]]
+        looks = json.loads(r["looks"]) if r.get("looks") else None
+        fs = _main_faces(r)
+        judged = [f for f in fs if f["closed"] is not None]
+        j = aesthetics.judge(looks, problems=s["problems"], sharp_score=s["sharp_score"], soft=s["key"] in soft_keys,
+                             faces=len(fs), judged=len(judged), eyes_open=s["eyes_open"], smiling=s["smiling"], kind=kind)
+        s["quality"], s["report"] = j["score"], j["report"]
+        s["shot_type"] = aesthetics.shot_type([f["box"] for f in fs])
+        s["_j"] = j
+        if s["group_size"] > 1:
+            by_group.setdefault(s["group"], {})[s["key"]] = j
+    aesthetics.share_stars([s["_j"] for s in out])
+    for gid, judged in by_group.items():
+        aesthetics.rank_group(judged, best_of.get(gid))
+    for s in out:
+        s["stars_suggested"] = s.pop("_j")["stars"]
+
+
+def people_groups(job):
+    """The people in this shoot, told apart by their faces (main faces only, within this shoot; nobody is named):
+    {people: [{id, face: [key, i], photos}], of: {key: [person ids]}}, most photographed first. Each face joins the
+    person it's most like (SFace, the same threshold as "exclude a person"), never someone else in the same photo."""
+    vecs = _face_vecs(job)
+    with job.lock:
+        rows = job.db.execute("SELECT key, faces FROM shots WHERE error IS NULL AND sig IS NOT NULL").fetchall()
+    main = {k: [i for i, f in enumerate(json.loads(fs or "[]")) if f.get("main")] for k, fs in rows}
+    sizes = {k: [f["box"][2] for f in json.loads(fs or "[]")] for k, fs in rows}
+    faces = sorted(((k, i) for k, idx in main.items() for i in idx if (k, i) in vecs), key=lambda f: -sizes[f[0]][f[1]])
+    people = []  # [sum of vectors, [(key, i)]]
+    for f in faces:
+        v = vecs[f]
+        best, best_sim = None, SAME_PERSON
+        for n, (total, members) in enumerate(people):
+            if any(m[0] == f[0] for m in members):
+                continue  # one person appears once per photo
+            sim = float(v @ (total / np.linalg.norm(total)))
+            if sim >= best_sim:
+                best, best_sim = n, sim
+        if best is None:
+            people.append([v.copy(), [f]])
+        else:
+            people[best][0] += v
+            people[best][1].append(f)
+    people.sort(key=lambda p: -len(p[1]))
+    out, of = [], {}
+    for n, (_, members) in enumerate(people, 1):
+        out.append({"id": n, "face": list(members[0]), "photos": len(members)})
+        for k, _ in members:
+            of.setdefault(k, []).append(n)
+    return {"people": out, "of": of}
 
 
 def _sharp_scores(shots):
