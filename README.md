@@ -1,5 +1,8 @@
 # Photo Cull -> This is now GoodGlass
 
+
+Check my other project that merged my indexer and culling tool - it's called GoodGlass. 
+
 Pick the best photos from one shoot, quickly. It runs on your Mac with nothing sent online and no subscription.
 
 Choose a shoot's folder and Photo Cull looks at every photo in it. It groups bursts and look-alike shots and suggests
