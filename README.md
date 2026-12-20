@@ -1,4 +1,4 @@
-# Photo Cull
+# Photo Cull -> This is now GoodGlass
 
 Pick the best photos from one shoot, quickly. It runs on your Mac with nothing sent online and no subscription.
 
